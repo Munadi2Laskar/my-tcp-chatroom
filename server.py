@@ -10,7 +10,7 @@ import re
 import socket
 import threading
 from datetime import datetime
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Optional, Set, Tuple
 
 from protocol import DEFAULT_HOST, DEFAULT_PORT, PacketStream
 
@@ -59,6 +59,7 @@ class ChatServer:
     def start(self) -> None:
         self.server_sock.bind((self.host, self.port))
         self.server_sock.listen(10)
+        self.server_sock.settimeout(1.0)
         self.running.set()
 
         self.log("LISTEN", f"TCP Chat Server active on {self.host}:{self.port}")
@@ -68,6 +69,8 @@ class ChatServer:
             while self.running.is_set():
                 try:
                     client_sock, addr = self.server_sock.accept()
+                except socket.timeout:
+                    continue
                 except OSError:
                     break
 
@@ -114,7 +117,6 @@ class ChatServer:
             try:
                 stream.send(packet_type, **payload)
             except OSError:
-                # Broken sockets are cleaned up by their own handler thread
                 pass
 
     def _broadcast_user_list(self) -> None:
@@ -246,6 +248,7 @@ class ChatServer:
                 self._handle_slash_command(sender_sock, sender_info, text)
                 return
 
+            self.log("CHAT", f"{sender_nick}: {text}")
             self._broadcast(
                 "chat",
                 sender=sender_nick,
